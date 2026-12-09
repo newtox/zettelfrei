@@ -44,6 +44,8 @@ npm run build
 php artisan serve
 ```
 
+A [Nix flake](./flake.nix) with PHP 8.5 and Node 24 is included if you prefer a dev shell (`nix develop`) instead of installing them yourself.
+
 Create a super admin:
 
 ```bash
@@ -74,7 +76,7 @@ Every push to `main` runs the tests first, then the GitHub Action builds and pus
    }
    ```
 
-Database, photos, sessions and logs live in the volume mounted at `/var/www/html/storage`. Migrations run automatically on container start, and the scheduler for the cleanup (daily at 04:00) runs inside the same container.
+Database, photos, sessions and logs live in the volume mounted at `/var/www/html/storage`. Migrations run automatically on container start. The scheduler for the cleanup (daily at 04:00) runs in its own `zettelfrei-scheduler` container from the same image.
 
 More accounts can be created in the admin area or inside the container:
 
