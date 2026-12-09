@@ -66,7 +66,7 @@ Every push to `main` runs the tests first, then the GitHub Action builds and pus
    ```bash
    docker run --rm --entrypoint php ghcr.io/newtox/zettelfrei artisan key:generate --show
    ```
-2. Deploy `docker-compose.yml` (e.g. as a Portainer stack) and fill in `APP_KEY`, `APP_URL`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`. The super admin is created on first start. You can remove the password afterwards, an existing account is never overwritten.
+2. Deploy `docker-compose.yml` (e.g. as a Portainer stack from this repository) and set `APP_KEY`, `APP_URL`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` as environment variables. `PORT` (default 8095) and `DATA_PATH` (default `/docker_volumes/zettelfrei`) are optional. The super admin is created on first start. You can remove the password afterwards, an existing account is never overwritten.
 3. Put a reverse proxy in front, e.g. Caddy:
    ```
    vote.example.com {
