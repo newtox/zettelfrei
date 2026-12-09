@@ -2,21 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ManagesRooms;
 use App\Models\Preset;
 use App\Models\Room;
 use App\Models\Station;
 use App\Support\RoomAccess;
-use Illuminate\Support\Str;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class RoomController extends Controller
 {
+    use ManagesRooms;
+
     public function create(Request $request): View
     {
         return view('rooms.create', [
@@ -128,15 +130,6 @@ class RoomController extends Controller
         return back()->with('status', 'Einstellungen gespeichert.');
     }
 
-    public function reset(Request $request, Room $room): RedirectResponse
-    {
-        $this->authorizeOwner($request, $room);
-
-        $room->resetVotes($request->boolean('keep_participants'), $request->boolean('keep_photos'));
-
-        return redirect()->route('rooms.manage', $room)->with('status', 'Raum zurückgesetzt. Alle Stimmen sind gelöscht.');
-    }
-
     public function destroy(Request $request, Room $room): RedirectResponse
     {
         $this->authorizeOwner($request, $room);
@@ -166,184 +159,6 @@ class RoomController extends Controller
         RoomAccess::grant($room);
 
         return back()->with('status', 'Neuer Admin-Link erstellt. Der alte funktioniert nicht mehr, andere Geräte mit dem alten Link verlieren den Zugriff.');
-    }
-
-    public function addStation(Request $request, Room $room): RedirectResponse
-    {
-        $this->authorizeOwner($request, $room);
-
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:60', Rule::unique('stations')->where('room_id', $room->id)],
-        ], ['name.unique' => 'Diesen Eintrag gibt es schon.', 'name.required' => 'Trag einen Namen für den neuen Eintrag ein.']);
-
-        $room->stations()->create([
-            'name' => trim($data['name']),
-            'position' => (int) $room->stations()->max('position') + 1,
-        ]);
-
-        return back()->with('status', $room->item_label.' hinzugefügt.');
-    }
-
-    public function updateStation(Request $request, Room $room, Station $station): RedirectResponse
-    {
-        $this->authorizeOwner($request, $room);
-        $this->assertBelongs($room, $station);
-
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:60', Rule::unique('stations')->where('room_id', $room->id)->ignore($station->id)],
-        ], ['name.unique' => 'Diesen Eintrag gibt es schon.', 'name.required' => 'Der Eintrag braucht einen Namen.']);
-
-        $station->update(['name' => trim($data['name'])]);
-
-        return back()->with('status', 'Umbenannt.');
-    }
-
-    public function destroyStation(Request $request, Room $room, Station $station): RedirectResponse
-    {
-        $this->authorizeOwner($request, $room);
-        $this->assertBelongs($room, $station);
-
-        $paths = $station->photos()->pluck('path')->all();
-        $station->delete();
-        Storage::disk('local')->delete($paths);
-
-        return back()->with('status', $room->item_label.' entfernt.');
-    }
-
-    public function moveStation(Request $request, Room $room, Station $station, string $direction): RedirectResponse
-    {
-        $this->authorizeOwner($request, $room);
-        $this->assertBelongs($room, $station);
-
-        $this->move($room->stations()->get(), $station->id, $direction);
-
-        return back();
-    }
-
-    public function openStation(Request $request, Room $room, Station $station): RedirectResponse
-    {
-        $this->authorizeOwner($request, $room);
-        $this->assertBelongs($room, $station);
-
-        abort_if($room->isChoice() || $room->isRevealing(), 422);
-
-        DB::transaction(function () use ($room, $station) {
-            if ($room->one_at_a_time) {
-                $room->stations()->where('status', Station::OPEN)->where('id', '!=', $station->id)->update(['status' => Station::CLOSED]);
-            }
-            $station->update(['status' => Station::OPEN]);
-        });
-
-        return back()->with('status', '„'.$station->name.'“ ist jetzt zur Bewertung offen.');
-    }
-
-    public function openAll(Request $request, Room $room): RedirectResponse
-    {
-        $this->authorizeOwner($request, $room);
-
-        abort_if($room->isRevealing(), 422);
-
-        if ($room->isChoice()) {
-            $room->update(['voting_open' => true]);
-
-            return back()->with('status', 'Die Abstimmung ist offen.');
-        }
-
-        abort_if($room->one_at_a_time, 422);
-
-        $room->stations()->update(['status' => Station::OPEN]);
-
-        return back()->with('status', 'Alle '.$room->items_label.' sind zur Bewertung offen.');
-    }
-
-    public function closeAll(Request $request, Room $room): RedirectResponse
-    {
-        $this->authorizeOwner($request, $room);
-
-        $room->update(['voting_open' => false]);
-        $room->stations()->where('status', Station::OPEN)->update(['status' => Station::CLOSED]);
-
-        return back()->with('status', 'Abstimmung geschlossen.');
-    }
-
-    public function closeStation(Request $request, Room $room, Station $station): RedirectResponse
-    {
-        $this->authorizeOwner($request, $room);
-        $this->assertBelongs($room, $station);
-
-        $station->update(['status' => Station::CLOSED]);
-
-        return back()->with('status', 'Bewertung für „'.$station->name.'“ geschlossen.');
-    }
-
-    public function addCriterion(Request $request, Room $room): RedirectResponse
-    {
-        $this->authorizeOwner($request, $room);
-
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:60', Rule::unique('criteria')->where('room_id', $room->id)],
-        ], ['name.unique' => 'Dieses Kriterium gibt es schon.', 'name.required' => 'Trag einen Namen für das neue Kriterium ein.']);
-
-        $room->criteria()->create([
-            'name' => trim($data['name']),
-            'position' => (int) $room->criteria()->max('position') + 1,
-        ]);
-
-        return back()->with('status', 'Kriterium hinzugefügt.');
-    }
-
-    public function destroyCriterion(Request $request, Room $room, int $criterion): RedirectResponse
-    {
-        $this->authorizeOwner($request, $room);
-
-        abort_if($room->criteria()->count() <= 1, 422, 'Mindestens ein Kriterium muss bleiben.');
-
-        $room->criteria()->whereKey($criterion)->firstOrFail()->delete();
-
-        return back()->with('status', 'Kriterium entfernt.');
-    }
-
-    public function moveCriterion(Request $request, Room $room, int $criterion, string $direction): RedirectResponse
-    {
-        $this->authorizeOwner($request, $room);
-
-        $this->move($room->criteria()->get(), $criterion, $direction);
-
-        return back();
-    }
-
-    public function destroyParticipant(Request $request, Room $room, int $participant): RedirectResponse
-    {
-        $this->authorizeOwner($request, $room);
-
-        $room->participants()->whereKey($participant)->firstOrFail()->delete();
-
-        return back()->with('status', 'Aus dem Raum entfernt. Bereits abgegebene Stimmen bleiben anonym erhalten.');
-    }
-
-    public function reveal(Request $request, Room $room): RedirectResponse
-    {
-        $this->authorizeOwner($request, $room);
-
-        $data = $request->validate(['action' => ['required', Rule::in(['next', 'all', 'hide'])]]);
-
-        $count = $room->stations()->count();
-
-        if ($data['action'] !== 'hide') {
-            $room->stations()->where('status', Station::OPEN)->update(['status' => Station::CLOSED]);
-            $room->voting_open = false;
-        }
-
-        $room->reveal_step = match ($data['action']) {
-            'next' => min($room->reveal_step + 1, $count),
-            'all' => $count,
-            'hide' => 0,
-        };
-        $room->save();
-
-        return $data['action'] === 'hide'
-            ? back()->with('status', 'Ergebnisse wieder verborgen.')
-            : redirect()->route('play.results', $room);
     }
 
     public function state(Request $request, Room $room): JsonResponse
@@ -409,41 +224,6 @@ class RoomController extends Controller
             'item_label.required' => 'Wie heißt ein einzelner Eintrag?',
             'items_label.required' => 'Wie heißen mehrere Einträge?',
         ];
-    }
-
-    private function authorizeOwner(Request $request, Room $room): void
-    {
-        abort_unless(RoomAccess::canManage($request, $room), 403);
-
-        if (! $request->isMethodSafe()) {
-            $room->touchActivity();
-        }
-    }
-
-    private function assertBelongs(Room $room, Station $station): void
-    {
-        abort_unless($station->room_id === $room->id, 404);
-    }
-
-    private function move($items, int $id, string $direction): void
-    {
-        $items = $items->values();
-        $index = $items->search(fn ($i) => $i->id === $id);
-
-        abort_if($index === false, 404);
-
-        $target = $direction === 'up' ? $index - 1 : $index + 1;
-
-        if ($target < 0 || $target >= $items->count()) {
-            return;
-        }
-
-        $ordered = $items->all();
-        [$ordered[$index], $ordered[$target]] = [$ordered[$target], $ordered[$index]];
-
-        foreach ($ordered as $position => $item) {
-            $item->update(['position' => $position]);
-        }
     }
 
     private function cleanList(mixed $list): array

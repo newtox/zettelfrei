@@ -6,8 +6,13 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PhotoController;
 use App\Http\Controllers\PlayController;
+use App\Http\Controllers\PlayVoteController;
 use App\Http\Controllers\PresetController;
 use App\Http\Controllers\RoomController;
+use App\Http\Controllers\RoomCriterionController;
+use App\Http\Controllers\RoomParticipantController;
+use App\Http\Controllers\RoomStationController;
+use App\Http\Controllers\RoomVotingController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
@@ -26,7 +31,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/vorlagen', [PresetController::class, 'store'])->name('presets.store');
     Route::put('/vorlagen/{preset}', [PresetController::class, 'update'])->name('presets.update');
     Route::delete('/vorlagen/{preset}', [PresetController::class, 'destroy'])->name('presets.destroy');
-
 
     Route::middleware('admin')->prefix('/admin')->name('admin.')->group(function () {
         Route::get('/', [AdminController::class, 'rooms'])->name('rooms');
@@ -51,24 +55,24 @@ Route::prefix('/raeume/{room}')->name('rooms.')->group(function () {
     Route::get('/status', [RoomController::class, 'state'])->name('state');
     Route::patch('/', [RoomController::class, 'update'])->name('update');
     Route::delete('/', [RoomController::class, 'destroy'])->name('destroy');
-    Route::post('/zuruecksetzen', [RoomController::class, 'reset'])->name('reset');
-    Route::post('/aufloesung', [RoomController::class, 'reveal'])->name('reveal');
+    Route::post('/zuruecksetzen', [RoomVotingController::class, 'reset'])->name('reset');
+    Route::post('/aufloesung', [RoomVotingController::class, 'reveal'])->name('reveal');
     Route::patch('/einstellungen', [RoomController::class, 'updateSettings'])->name('settings');
-    Route::post('/alle-oeffnen', [RoomController::class, 'openAll'])->name('open-all');
-    Route::post('/alle-schliessen', [RoomController::class, 'closeAll'])->name('close-all');
+    Route::post('/alle-oeffnen', [RoomVotingController::class, 'openAll'])->name('open-all');
+    Route::post('/alle-schliessen', [RoomVotingController::class, 'closeAll'])->name('close-all');
 
-    Route::post('/eintraege', [RoomController::class, 'addStation'])->name('stations.store');
-    Route::patch('/eintraege/{station}', [RoomController::class, 'updateStation'])->name('stations.update');
-    Route::delete('/eintraege/{station}', [RoomController::class, 'destroyStation'])->name('stations.destroy');
-    Route::post('/eintraege/{station}/oeffnen', [RoomController::class, 'openStation'])->name('stations.open');
-    Route::post('/eintraege/{station}/schliessen', [RoomController::class, 'closeStation'])->name('stations.close');
-    Route::post('/eintraege/{station}/verschieben/{direction}', [RoomController::class, 'moveStation'])->whereIn('direction', ['up', 'down'])->name('stations.move');
+    Route::post('/eintraege', [RoomStationController::class, 'store'])->name('stations.store');
+    Route::patch('/eintraege/{station}', [RoomStationController::class, 'update'])->name('stations.update');
+    Route::delete('/eintraege/{station}', [RoomStationController::class, 'destroy'])->name('stations.destroy');
+    Route::post('/eintraege/{station}/oeffnen', [RoomStationController::class, 'open'])->name('stations.open');
+    Route::post('/eintraege/{station}/schliessen', [RoomStationController::class, 'close'])->name('stations.close');
+    Route::post('/eintraege/{station}/verschieben/{direction}', [RoomStationController::class, 'move'])->whereIn('direction', ['up', 'down'])->name('stations.move');
 
-    Route::post('/kriterien', [RoomController::class, 'addCriterion'])->name('criteria.store');
-    Route::delete('/kriterien/{criterion}', [RoomController::class, 'destroyCriterion'])->whereNumber('criterion')->name('criteria.destroy');
-    Route::post('/kriterien/{criterion}/verschieben/{direction}', [RoomController::class, 'moveCriterion'])->whereNumber('criterion')->whereIn('direction', ['up', 'down'])->name('criteria.move');
+    Route::post('/kriterien', [RoomCriterionController::class, 'store'])->name('criteria.store');
+    Route::delete('/kriterien/{criterion}', [RoomCriterionController::class, 'destroy'])->whereNumber('criterion')->name('criteria.destroy');
+    Route::post('/kriterien/{criterion}/verschieben/{direction}', [RoomCriterionController::class, 'move'])->whereNumber('criterion')->whereIn('direction', ['up', 'down'])->name('criteria.move');
 
-    Route::delete('/teilnehmer/{participant}', [RoomController::class, 'destroyParticipant'])->whereNumber('participant')->name('participants.destroy');
+    Route::delete('/teilnehmer/{participant}', [RoomParticipantController::class, 'destroy'])->whereNumber('participant')->name('participants.destroy');
     Route::post('/admin-link', [RoomController::class, 'regenerateToken'])->name('token');
 });
 
@@ -79,8 +83,8 @@ Route::prefix('/r/{room}')->group(function () {
     Route::get('/status', [PlayController::class, 'state'])->name('play.state');
     Route::get('/ergebnis', [PlayController::class, 'results'])->name('play.results');
     Route::get('/fotos', [PlayController::class, 'gallery'])->name('play.gallery');
-    Route::post('/eintraege/{station}/bewertung', [PlayController::class, 'vote'])->name('play.vote');
-    Route::post('/stimme', [PlayController::class, 'choose'])->name('play.choose');
+    Route::post('/eintraege/{station}/bewertung', [PlayVoteController::class, 'vote'])->name('play.vote');
+    Route::post('/stimme', [PlayVoteController::class, 'choose'])->name('play.choose');
     Route::post('/eintraege/{station}/fotos', [PhotoController::class, 'store'])->middleware('throttle:60,1')->name('photos.store');
     Route::get('/fotos/{photo}', [PhotoController::class, 'show'])->name('photos.show');
     Route::delete('/fotos/{photo}', [PhotoController::class, 'destroy'])->name('photos.destroy');
