@@ -1,4 +1,4 @@
-FROM node:22-alpine AS assets
+FROM node:24-alpine AS assets
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
@@ -13,11 +13,11 @@ RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-in
 COPY . .
 RUN composer dump-autoload --optimize --no-dev --classmap-authoritative
 
-FROM php:8.4-apache
+FROM php:8.5-apache
 RUN a2enmod rewrite headers \
     && sed -ri 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/000-default.conf /etc/apache2/apache2.conf \
     && echo 'ServerName localhost' > /etc/apache2/conf-enabled/servername.conf \
-    && docker-php-ext-install opcache
+    && (php -m | grep -qi '^Zend OPcache$' || docker-php-ext-install opcache)
 COPY docker/php.ini /usr/local/etc/php/conf.d/zettelfrei.ini
 WORKDIR /var/www/html
 COPY --from=vendor /app /var/www/html
