@@ -76,6 +76,7 @@ class Room extends Model
             if (! $room->code) {
                 do {
                     $code = Str::upper(Str::random(6));
+                    // Replaces characters that are easy to mix up when the code is read aloud or typed.
                     $code = strtr($code, ['0' => 'X', 'O' => 'Y', 'I' => 'Z', 'L' => 'K', '1' => 'M']);
                 } while (static::where('code', $code)->exists());
 
@@ -287,6 +288,9 @@ class Room extends Model
         return $this->participants()->count();
     }
 
+    // Votes are anonymous: the database only knows the token's SHA-256, the plain token lives in the
+    // participant's cookie. Without the cookie a vote can't be traced back to a person.
+    // Changing APP_KEY makes every existing vote unassignable (no "already voted", no editing).
     public function voterHash(Participant $participant): string
     {
         return hash_hmac('sha256', $participant->plainToken.'|room:'.$this->id, config('app.key'));

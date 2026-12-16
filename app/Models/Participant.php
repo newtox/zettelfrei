@@ -28,6 +28,8 @@ class Participant extends Model
         return ! $this->station_id || $this->station_id !== $station->id;
     }
 
+    // One hash per station, so ballots for different stations can't be linked to each other.
+    // Depends on APP_KEY, see Room::voterHash().
     public function voterHashFor(Station $station): string
     {
         return hash_hmac('sha256', $this->plainToken.'|'.$station->id, config('app.key'));
