@@ -19,6 +19,9 @@ class Photo extends Model
         return $this->belongsTo(Participant::class);
     }
 
+    /**
+     * The URL the photo is served from. Photos aren't public, the route checks access.
+     */
     public function url(): string
     {
         return route('photos.show', [$this->station->room, $this]);

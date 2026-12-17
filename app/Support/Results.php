@@ -2,12 +2,20 @@
 
 namespace App\Support;
 
+use App\Models\Criterion;
 use App\Models\Rating;
 use App\Models\Room;
+use App\Models\Station;
 use Illuminate\Support\Collection;
 
 class Results
 {
+    /**
+     * The results of the room, ranked. In score rooms each entry gets its average per criterion,
+     * the overall average and the sum. In choice rooms the votes count instead.
+     *
+     * @return Collection<int, array{station: Station, criteria: Collection<int, float|null>, ballots: int, average: float|int|null, total: float|int|null, rank: int, votes?: int, share?: float}>
+     */
     public static function for(Room $room): Collection
     {
         $room->loadMissing(['criteria', 'stations']);
@@ -47,6 +55,11 @@ class Results
         return static::rank($rows);
     }
 
+    /**
+     * The results of a choice room: votes and share per option.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
     private static function forChoice(Room $room): Collection
     {
         $counts = $room->choices()
@@ -69,6 +82,13 @@ class Results
         return static::rank($rows);
     }
 
+    /**
+     * Sorts by average, best first, and entries without votes last.
+     * Entries with the same average share a rank.
+     *
+     * @param  Collection<int, array<string, mixed>>  $rows
+     * @return Collection<int, array<string, mixed>>
+     */
     private static function rank(Collection $rows): Collection
     {
         $sorted = $rows->sort(function ($a, $b) {
@@ -99,6 +119,13 @@ class Results
         });
     }
 
+    /**
+     * The best entry per criterion, several if they're tied. Criteria without ratings are left out.
+     *
+     * @param  Room  $room
+     * @param  Collection<int, array<string, mixed>>  $results  From for().
+     * @return Collection<int, array{criterion: Criterion, score: float, stations: Collection<int, Station>}>
+     */
     public static function categoryWinners(Room $room, Collection $results): Collection
     {
         return $room->criteria->map(function ($criterion) use ($results) {

@@ -23,6 +23,9 @@ class Participant extends Model
         return $this->belongsTo(Station::class);
     }
 
+    /**
+     * Whether the participant may rate this entry. Nobody rates the entry they belong to.
+     */
     public function canRate(Station $station): bool
     {
         return ! $this->station_id || $this->station_id !== $station->id;

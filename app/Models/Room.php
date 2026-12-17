@@ -6,6 +6,7 @@ use App\Support\RoomTemplates;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -70,6 +71,9 @@ class Room extends Model
         ];
     }
 
+    /**
+     * Gives every new room a unique 6-character join code and a secret admin token.
+     */
     protected static function booted(): void
     {
         static::creating(function (Room $room) {
@@ -88,11 +92,17 @@ class Room extends Model
         });
     }
 
+    /**
+     * After how many days without activity rooms are deleted. 0 means never.
+     */
     public static function retentionDays(): int
     {
         return max(0, (int) config('zettelfrei.retention_days'));
     }
 
+    /**
+     * The rooms model:prune deletes: not marked to keep and inactive for longer than the retention period.
+     */
     public function prunable(): Builder
     {
         $days = static::retentionDays();
@@ -103,17 +113,27 @@ class Room extends Model
             ->where('last_activity_at', '<', now()->subDays(max(1, $days)));
     }
 
+    /**
+     * Deletes the photo files before the room is pruned.
+     */
     protected function pruning(): void
     {
         $this->deletePhotoFiles();
     }
 
+    /**
+     * Deletes all photo files of the room from disk. The database rows stay.
+     */
     public function deletePhotoFiles(): void
     {
         Storage::disk('local')->delete($this->photos()->pluck('path')->all());
         Storage::disk('local')->deleteDirectory('photos/'.$this->id);
     }
 
+    /**
+     * When the room will be deleted if nothing happens until then.
+     * Null if it's kept or rooms are never deleted.
+     */
     public function pruneDate(): ?\Illuminate\Support\Carbon
     {
         $days = static::retentionDays();
@@ -125,6 +145,10 @@ class Room extends Model
         return ($this->last_activity_at ?? $this->created_at)->copy()->addDays($days);
     }
 
+    /**
+     * Marks the room as active, which pushes back its deletion.
+     * Writes at most once a minute, so busy rooms don't cause a write on every request.
+     */
     public function touchActivity(): void
     {
         if (! $this->last_activity_at || $this->last_activity_at->lt(now()->subMinute())) {
@@ -132,21 +156,33 @@ class Room extends Model
         }
     }
 
+    /**
+     * Whether ratings are school grades, where 1 is best and 6 is worst.
+     */
     public function usesGrades(): bool
     {
         return $this->rating_style === 'grades';
     }
 
+    /**
+     * The highest possible score: 6 for grades, 10 otherwise.
+     */
     public function scoreMax(): int
     {
         return $this->usesGrades() ? 6 : 10;
     }
 
+    /**
+     * Turns a school grade into a score where higher is better, so grades can be stored and averaged like points.
+     */
     public static function gradeToScore(int $grade): int
     {
         return 7 - $grade;
     }
 
+    /**
+     * Formats an average score for display, as a grade again if the room uses grades. Shows – for no score.
+     */
     public function displayScore(?float $score): string
     {
         if ($score === null) {
@@ -158,11 +194,17 @@ class Room extends Model
             : number_format($score, 1, ',', '.');
     }
 
+    /**
+     * The question participants are asked to find out which entry is theirs, with a default if none is set.
+     */
     public function ownQuestion(): string
     {
         return filled($this->own_question) ? $this->own_question : self::OWN_QUESTIONS['generic']['question'];
     }
 
+    /**
+     * The answer for participants who don't belong to any entry, with a default if none is set.
+     */
     public function ownNoneLabel(): string
     {
         return filled($this->own_none_label) ? $this->own_none_label : self::OWN_QUESTIONS['generic']['none'];
@@ -173,6 +215,10 @@ class Room extends Model
         return max(1, (int) config('zettelfrei.max_photos_per_entry'));
     }
 
+    /**
+     * Whether someone may upload a photo for this entry. Room managers always may if photos are on.
+     * If only own photos are allowed, participants may only upload for their own entry.
+     */
     public function canUploadPhoto(?Participant $participant, Station $station, bool $canManage): bool
     {
         if (! $this->photos_enabled) {
@@ -190,6 +236,10 @@ class Room extends Model
         return ! ($this->photos_own_only && $this->exclude_own) || $participant->station_id === $station->id;
     }
 
+    /**
+     * Deletes all votes and starts the voting over: all entries are pending again and nothing is revealed.
+     * Participants and photos are deleted too, unless they should be kept.
+     */
     public function resetVotes(bool $keepParticipants, bool $keepPhotos): void
     {
         $stationIds = $this->stations()->pluck('id');
@@ -212,6 +262,9 @@ class Room extends Model
         $this->touchActivity();
     }
 
+    /**
+     * The secret link that gives whoever opens it the right to manage the room.
+     */
     public function adminUrl(): string
     {
         return route('rooms.claim', [$this, $this->admin_token]);
@@ -257,32 +310,52 @@ class Room extends Model
         return $this->mode === self::CHOICE;
     }
 
+    /**
+     * Whether participants give points. This is the default for rooms without a mode.
+     */
     public function isScore(): bool
     {
         return $this->mode !== self::CHOICE;
     }
 
+    /**
+     * The entries that are currently open for voting.
+     *
+     * @return Collection<int, Station>
+     */
     public function openStations()
     {
         return $this->stations->where('status', Station::OPEN)->values();
     }
 
+    /**
+     * The first open entry, the current one when entries are opened one at a time.
+     */
     public function activeStation(): ?Station
     {
         return $this->openStations()->first();
     }
 
+    /**
+     * Whether anyone has voted yet, in either mode.
+     */
     public function hasBallots(): bool
     {
         return Ballot::whereIn('station_id', $this->stations()->select('id'))->exists()
             || $this->choices()->exists();
     }
 
+    /**
+     * How many people have voted in a choice room.
+     */
     public function voterCount(): int
     {
         return $this->choices()->distinct()->count('voter_hash');
     }
 
+    /**
+     * How many people can vote in a choice room: all participants.
+     */
     public function eligibleChoiceVoters(): int
     {
         return $this->participants()->count();
@@ -296,16 +369,25 @@ class Room extends Model
         return hash_hmac('sha256', $participant->plainToken.'|room:'.$this->id, config('app.key'));
     }
 
+    /**
+     * Whether the reveal of the results has started.
+     */
     public function isRevealing(): bool
     {
         return $this->reveal_step > 0;
     }
 
+    /**
+     * Whether all entries have been revealed.
+     */
     public function isFullyRevealed(): bool
     {
         return $this->reveal_step > 0 && $this->reveal_step >= $this->stations()->count();
     }
 
+    /**
+     * The link participants use to join the room.
+     */
     public function joinUrl(): string
     {
         return route('play.show', $this);

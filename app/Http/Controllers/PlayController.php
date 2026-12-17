@@ -16,6 +16,9 @@ use Illuminate\View\View;
 
 class PlayController extends Controller
 {
+    /**
+     * Opens the room for the entered code. Spaces and other characters in the code are ignored.
+     */
     public function find(Request $request): RedirectResponse
     {
         $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $request->input('code')));
@@ -29,6 +32,11 @@ class PlayController extends Controller
         return redirect()->route('play.show', $room);
     }
 
+    /**
+     * The participant's main page. Shows the join form until they've joined and the results once they're revealed.
+     * In choice rooms it shows the options, in score rooms the entry to rate:
+     * the one in the URL, else the first open one they haven't rated yet.
+     */
     public function show(Request $request, Room $room): View|RedirectResponse
     {
         $participant = ParticipantSession::current($request, $room);
@@ -80,6 +88,10 @@ class PlayController extends Controller
         ]);
     }
 
+    /**
+     * Joins the room with a name that's unique in the room, and the entry the participant belongs to.
+     * Not possible while the room is locked.
+     */
     public function join(Request $request, Room $room): RedirectResponse
     {
         if (ParticipantSession::current($request, $room)) {
@@ -111,6 +123,9 @@ class PlayController extends Controller
         return redirect()->route('play.show', $room);
     }
 
+    /**
+     * Leaves the room. Votes already cast stay, anonymously.
+     */
     public function leave(Request $request, Room $room): RedirectResponse
     {
         $participant = ParticipantSession::current($request, $room);
@@ -124,6 +139,10 @@ class PlayController extends Controller
         return redirect()->route('play.show', $room);
     }
 
+    /**
+     * The current state for polling: whether something changed, how far the reveal is,
+     * and the vote count of the current entry or the poll.
+     */
     public function state(Request $request, Room $room): JsonResponse
     {
         $participant = ParticipantSession::current($request, $room);
@@ -148,6 +167,9 @@ class PlayController extends Controller
         ]);
     }
 
+    /**
+     * Shows the results as far as they've been revealed. The entries are revealed from last place to first.
+     */
     public function results(Request $request, Room $room): View|RedirectResponse
     {
         $participant = ParticipantSession::current($request, $room);
@@ -178,6 +200,9 @@ class PlayController extends Controller
         ]);
     }
 
+    /**
+     * Shows the photos of all entries to participants and managers.
+     */
     public function gallery(Request $request, Room $room): View|RedirectResponse
     {
         $participant = ParticipantSession::current($request, $room);
@@ -198,6 +223,11 @@ class PlayController extends Controller
         ]);
     }
 
+    /**
+     * The IDs of the entries the participant has already rated.
+     *
+     * @return list<int>
+     */
     private function votedStationIds(Room $room, Participant $participant): array
     {
         $hashes = $room->stations->mapWithKeys(fn ($s) => [$participant->voterHashFor($s) => $s->id]);
@@ -208,6 +238,10 @@ class PlayController extends Controller
             ->all();
     }
 
+    /**
+     * A hash of everything that changes the participant's page.
+     * The page reloads when it differs from the one it was loaded with.
+     */
     private function stateKey(Room $room): string
     {
         return md5($room->reveal_step.'|'.(int) $room->voting_open.'|'.$room->mode.'|'.$room->stations->map(fn ($s) => $s->id.':'.$s->status)->join(','));

@@ -8,6 +8,9 @@ use Illuminate\View\View;
 
 class HomeController extends Controller
 {
+    /**
+     * Shows the start page with the rooms this browser can manage.
+     */
     public function __invoke(Request $request): View
     {
         return view('home', [

@@ -20,11 +20,17 @@ class Preset extends Model
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * Whether this is a built-in preset that belongs to no user.
+     */
     public function isSystem(): bool
     {
         return $this->user_id === null;
     }
 
+    /**
+     * Limits the query to the built-in presets and the user's own, built-in ones first.
+     */
     public function scopeAvailableFor(Builder $query, ?User $user): void
     {
         $query->where(fn (Builder $q) => $q->whereNull('user_id')->when($user, fn ($q) => $q->orWhere('user_id', $user->id)))

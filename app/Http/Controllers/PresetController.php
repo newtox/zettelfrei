@@ -25,6 +25,9 @@ class PresetController extends Controller
         return back()->with('status', 'Vorlage „'.$data['name'].'“ gespeichert.');
     }
 
+    /**
+     * Saves the user's own preset. Built-in presets can't be changed.
+     */
     public function update(Request $request, Preset $preset): RedirectResponse
     {
         abort_unless($preset->user_id === $request->user()->id, 403);
@@ -34,6 +37,9 @@ class PresetController extends Controller
         return back()->with('status', 'Vorlage aktualisiert.');
     }
 
+    /**
+     * Deletes the user's own preset. Built-in presets can't be deleted.
+     */
     public function destroy(Request $request, Preset $preset): RedirectResponse
     {
         abort_unless($preset->user_id === $request->user()->id, 403);
@@ -43,6 +49,11 @@ class PresetController extends Controller
         return back()->with('status', 'Vorlage gelöscht.');
     }
 
+    /**
+     * Validates name and criteria. Empty criteria are dropped first.
+     *
+     * @return array{name: string, criteria: list<string>}
+     */
     private function validated(Request $request): array
     {
         $request->merge([

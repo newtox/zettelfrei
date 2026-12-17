@@ -13,6 +13,9 @@ use Illuminate\Validation\Rule;
 
 class PlayVoteController extends Controller
 {
+    /**
+     * Saves or changes the participant's rating of an open entry and moves on to the next entry they can rate.
+     */
     public function vote(Request $request, Room $room, Station $station): RedirectResponse
     {
         abort_unless($station->room_id === $room->id, 404);
@@ -69,6 +72,10 @@ class PlayVoteController extends Controller
             ->with('status', 'Danke! Deine Bewertung für „'.$station->name.'“ ist gespeichert. Solange sie offen ist, kannst du sie noch ändern.');
     }
 
+    /**
+     * Saves the participant's choice in a poll, replacing any earlier one.
+     * Up to the room's maximum number of options, without their own entry if that's excluded.
+     */
     public function choose(Request $request, Room $room): RedirectResponse
     {
         abort_unless($room->isChoice(), 404);

@@ -8,6 +8,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 class NoIndex
 {
+    /**
+     * Tells search engines not to index the page, e.g. rooms and results.
+     */
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);

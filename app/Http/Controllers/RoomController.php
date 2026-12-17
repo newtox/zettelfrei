@@ -28,6 +28,10 @@ class RoomController extends Controller
         ]);
     }
 
+    /**
+     * Creates a room with its criteria and entries, and optionally saves the criteria as a preset.
+     * Rooms can be created without an account. The browser gets the right to manage it either way.
+     */
     public function store(Request $request): RedirectResponse
     {
         $request->merge([
@@ -83,6 +87,9 @@ class RoomController extends Controller
         return redirect()->route('rooms.manage', $room)->with('created', true);
     }
 
+    /**
+     * Shows the room's management page. Some settings are locked once someone has voted.
+     */
     public function manage(Request $request, Room $room): View
     {
         $this->authorizeOwner($request, $room);
@@ -95,6 +102,9 @@ class RoomController extends Controller
         ]);
     }
 
+    /**
+     * Saves the name, the theme or whether new participants can join.
+     */
     public function update(Request $request, Room $room): RedirectResponse
     {
         $this->authorizeOwner($request, $room);
@@ -110,6 +120,10 @@ class RoomController extends Controller
         return back()->with('status', 'Gespeichert.');
     }
 
+    /**
+     * Saves the room's settings. Switching between grades and points isn't possible once someone has voted.
+     * If entries are now opened one at a time, all but one open entry are closed.
+     */
     public function updateSettings(Request $request, Room $room): RedirectResponse
     {
         $this->authorizeOwner($request, $room);
@@ -130,6 +144,9 @@ class RoomController extends Controller
         return back()->with('status', 'Einstellungen gespeichert.');
     }
 
+    /**
+     * Deletes the room with its photo files and takes this browser's access away.
+     */
     public function destroy(Request $request, Room $room): RedirectResponse
     {
         $this->authorizeOwner($request, $room);
@@ -141,6 +158,9 @@ class RoomController extends Controller
         return redirect()->route($request->user() ? 'dashboard' : 'home')->with('status', 'Raum gelöscht.');
     }
 
+    /**
+     * Grants this browser the right to manage the room through the secret admin link.
+     */
     public function claim(Request $request, Room $room, string $token): RedirectResponse
     {
         abort_unless(hash_equals((string) $room->admin_token, $token), 404);
@@ -150,6 +170,9 @@ class RoomController extends Controller
         return redirect()->route('rooms.manage', $room)->with('status', 'Du verwaltest jetzt diesen Raum auf diesem Gerät.');
     }
 
+    /**
+     * Creates a new admin link. Other browsers that only had the old one lose access.
+     */
     public function regenerateToken(Request $request, Room $room): RedirectResponse
     {
         $this->authorizeOwner($request, $room);
@@ -161,6 +184,9 @@ class RoomController extends Controller
         return back()->with('status', 'Neuer Admin-Link erstellt. Der alte funktioniert nicht mehr, andere Geräte mit dem alten Link verlieren den Zugriff.');
     }
 
+    /**
+     * The live numbers for the management page: participants, voters and the counts per entry.
+     */
     public function state(Request $request, Room $room): JsonResponse
     {
         $this->authorizeOwner($request, $room);
@@ -196,6 +222,13 @@ class RoomController extends Controller
         ];
     }
 
+    /**
+     * Turns the validated settings into room attributes. Empty texts become null, so the defaults apply.
+     *
+     * @param  Request  $request
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
     private function settingsFrom(Request $request, array $data): array
     {
         return [
@@ -226,6 +259,11 @@ class RoomController extends Controller
         ];
     }
 
+    /**
+     * Trims the list's values and drops the empty ones, e.g. unused input rows.
+     *
+     * @return list<string>
+     */
     private function cleanList(mixed $list): array
     {
         return collect(is_array($list) ? $list : [])

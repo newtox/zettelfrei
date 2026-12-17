@@ -28,6 +28,9 @@ class RoomCriterionController extends Controller
         return back()->with('status', 'Kriterium hinzugefügt.');
     }
 
+    /**
+     * Removes a criterion. At least one has to stay.
+     */
     public function destroy(Request $request, Room $room, int $criterion): RedirectResponse
     {
         $this->authorizeOwner($request, $room);

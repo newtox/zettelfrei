@@ -16,6 +16,9 @@ class RoomAccess
         return self::PREFIX.$room->id;
     }
 
+    /**
+     * Whether the request may manage the room: as admin, as its owner or with the admin token in a cookie.
+     */
     public static function canManage(Request $request, Room $room): bool
     {
         $user = $request->user();
@@ -27,6 +30,9 @@ class RoomAccess
         return static::hasToken($request, $room);
     }
 
+    /**
+     * Whether this browser has the room's admin token in a cookie.
+     */
     public static function hasToken(Request $request, Room $room): bool
     {
         $token = $request->cookie(static::cookieName($room));
@@ -34,16 +40,28 @@ class RoomAccess
         return is_string($token) && $token !== '' && hash_equals((string) $room->admin_token, $token);
     }
 
+    /**
+     * Lets this browser manage the room by storing the admin token in a cookie for about a year.
+     */
     public static function grant(Room $room): void
     {
         Cookie::queue(static::cookieName($room), $room->admin_token, 60 * 24 * 400);
     }
 
+    /**
+     * Takes this browser's right to manage the room away.
+     */
     public static function revoke(Room $room): void
     {
         Cookie::queue(Cookie::forget(static::cookieName($room)));
     }
 
+    /**
+     * The rooms this browser can manage through a token cookie, newest first.
+     * Lets guests without an account find their rooms again.
+     *
+     * @return Collection<int, Room>
+     */
     public static function roomsOnDevice(Request $request): Collection
     {
         $ids = collect($request->cookies->all())

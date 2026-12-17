@@ -8,6 +8,7 @@ use App\Models\Preset;
 use App\Models\Room;
 use App\Models\Station;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -40,6 +41,13 @@ class DemoRoom
         ],
     ];
 
+    /**
+     * Creates a demo room from a template with made-up participants and votes.
+     *
+     * @param  User  $owner
+     * @param  string  $template  trees, contest or poll.
+     * @param  string  $state  RUNNING for a voting in progress, READY for a finished one ready to reveal.
+     */
     public static function create(User $owner, string $template, string $state): Room
     {
         $data = self::DATA[$template];
@@ -91,6 +99,9 @@ class DemoRoom
         });
     }
 
+    /**
+     * Creates a participant with a token, the way joining would, so votes can be cast for them.
+     */
     private static function participant(Room $room, string $name, ?int $stationId): Participant
     {
         $token = Str::random(48);
@@ -105,6 +116,16 @@ class DemoRoom
         return $participant;
     }
 
+    /**
+     * Gives every entry a random quality and lets the participants rate around it.
+     * In a running demo the current entries only get part of the votes.
+     *
+     * @param  Room  $room
+     * @param  Collection<int, Station>  $stations
+     * @param  Collection<int, Participant>  $participants
+     * @param  string  $state
+     * @param  string  $template
+     */
     private static function fillScores(Room $room, $stations, $participants, string $state, string $template): void
     {
         $quality = $stations->mapWithKeys(fn ($s) => [$s->id => random_int(45, 90) / 10]);
@@ -139,6 +160,15 @@ class DemoRoom
         }
     }
 
+    /**
+     * Lets the participants pick options, with the first ones more likely.
+     * In a running demo only some have voted and the voting stays open.
+     *
+     * @param  Room  $room
+     * @param  Collection<int, Station>  $stations
+     * @param  Collection<int, Participant>  $participants
+     * @param  string  $state
+     */
     private static function fillChoices(Room $room, $stations, $participants, string $state): void
     {
         $weights = $stations->mapWithKeys(fn ($s, $i) => [$s->id => [6, 3, 4, 2, 1][$i] ?? 1]);
@@ -155,6 +185,11 @@ class DemoRoom
         $room->update(['voting_open' => $state === self::RUNNING]);
     }
 
+    /**
+     * Picks a random key, with higher weights more likely.
+     *
+     * @param  array<int, int>  $weights  Weight per entry ID.
+     */
     private static function weightedPick(array $weights): int
     {
         $roll = random_int(1, array_sum($weights));

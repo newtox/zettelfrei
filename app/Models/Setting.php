@@ -15,6 +15,9 @@ class Setting extends Model
 
     public $incrementing = false;
 
+    /**
+     * Reads a site setting. All settings are cached together until one changes.
+     */
     public static function get(string $key, mixed $default = null): mixed
     {
         $all = Cache::rememberForever('settings', fn () => static::query()->pluck('value', 'key')->all());
@@ -22,12 +25,18 @@ class Setting extends Model
         return $all[$key] ?? $default;
     }
 
+    /**
+     * Saves a site setting and clears the cache.
+     */
     public static function put(string $key, mixed $value): void
     {
         static::updateOrCreate(['key' => $key], ['value' => $value]);
         Cache::forget('settings');
     }
 
+    /**
+     * The theme of the start page, or the default theme if the saved one doesn't exist.
+     */
     public static function siteTheme(): string
     {
         $theme = static::get('site_theme');

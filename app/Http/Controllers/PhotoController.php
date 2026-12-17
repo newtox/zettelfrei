@@ -15,6 +15,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PhotoController extends Controller
 {
+    /**
+     * Uploads a photo for an entry. Checks whether photos are on, who may upload for this entry
+     * and the limit per entry. JavaScript uploads get the new photo's URL back.
+     */
     public function store(Request $request, Room $room, Station $station): JsonResponse|RedirectResponse
     {
         abort_unless($station->room_id === $room->id, 404);
@@ -57,6 +61,9 @@ class PhotoController extends Controller
         return back()->with('status', 'Foto hochgeladen.');
     }
 
+    /**
+     * Serves a photo. Only participants and managers of the room may see it.
+     */
     public function show(Request $request, Room $room, Photo $photo): StreamedResponse
     {
         $this->authorizeView($request, $room, $photo);
@@ -68,6 +75,9 @@ class PhotoController extends Controller
         ]);
     }
 
+    /**
+     * Deletes a photo. Managers can delete any photo, participants only their own.
+     */
     public function destroy(Request $request, Room $room, Photo $photo): RedirectResponse
     {
         $this->authorizeView($request, $room, $photo);
@@ -83,6 +93,9 @@ class PhotoController extends Controller
         return back()->with('status', 'Foto gelöscht.');
     }
 
+    /**
+     * Aborts unless the photo belongs to the room and the request is from a participant or manager.
+     */
     private function authorizeView(Request $request, Room $room, Photo $photo): void
     {
         abort_unless($photo->station && $photo->station->room_id === $room->id, 404);

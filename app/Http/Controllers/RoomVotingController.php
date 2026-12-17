@@ -13,6 +13,9 @@ class RoomVotingController extends Controller
 {
     use ManagesRooms;
 
+    /**
+     * Opens the poll or all entries at once. Not possible in rooms that go one at a time.
+     */
     public function openAll(Request $request, Room $room): RedirectResponse
     {
         $this->authorizeOwner($request, $room);
@@ -32,6 +35,9 @@ class RoomVotingController extends Controller
         return back()->with('status', 'Alle '.$room->items_label.' sind zur Bewertung offen.');
     }
 
+    /**
+     * Closes the voting for all entries.
+     */
     public function closeAll(Request $request, Room $room): RedirectResponse
     {
         $this->authorizeOwner($request, $room);
@@ -42,6 +48,9 @@ class RoomVotingController extends Controller
         return back()->with('status', 'Abstimmung geschlossen.');
     }
 
+    /**
+     * Reveals the next place, all places, or hides the results again. Revealing closes the voting.
+     */
     public function reveal(Request $request, Room $room): RedirectResponse
     {
         $this->authorizeOwner($request, $room);
@@ -67,6 +76,9 @@ class RoomVotingController extends Controller
             : redirect()->route('play.results', $room);
     }
 
+    /**
+     * Deletes all votes, optionally keeping the participants and photos, see Room::resetVotes().
+     */
     public function reset(Request $request, Room $room): RedirectResponse
     {
         $this->authorizeOwner($request, $room);

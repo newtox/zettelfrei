@@ -15,6 +15,10 @@ class ParticipantSession
         return 'br_p_'.$room->id;
     }
 
+    /**
+     * The participant this browser joined the room as, found by the token in the cookie.
+     * Null if the browser hasn't joined. The plain token is set on the participant for the vote hashes.
+     */
     public static function current(Request $request, Room $room): ?Participant
     {
         $token = $request->cookie(static::cookieName($room));
@@ -34,6 +38,13 @@ class ParticipantSession
         return $participant;
     }
 
+    /**
+     * Adds a participant to the room and remembers them in this browser for about a year.
+     *
+     * @param  Room  $room
+     * @param  string  $name
+     * @param  int|null  $stationId  The entry they belong to, if any.
+     */
     public static function create(Room $room, string $name, ?int $stationId): Participant
     {
         $token = Str::random(48);
@@ -51,6 +62,9 @@ class ParticipantSession
         return $participant;
     }
 
+    /**
+     * Forgets the participant in this browser.
+     */
     public static function forget(Room $room): void
     {
         Cookie::queue(Cookie::forget(static::cookieName($room)));

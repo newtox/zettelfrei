@@ -14,6 +14,9 @@ use Illuminate\View\View;
 
 class AdminController extends Controller
 {
+    /**
+     * Lists all rooms, the most recently active first. The search matches the name or the exact code.
+     */
     public function rooms(Request $request): View
     {
         $search = trim((string) $request->query('q'));
@@ -35,6 +38,9 @@ class AdminController extends Controller
         ]);
     }
 
+    /**
+     * Creates a demo room with made-up participants and votes, see DemoRoom::create().
+     */
     public function createDemo(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -47,6 +53,9 @@ class AdminController extends Controller
         return redirect()->route('rooms.manage', $room)->with('status', 'Demo-Raum erstellt. Personen und Stimmen sind ausgedacht, du kannst über den QR-Code selbst mitmachen.');
     }
 
+    /**
+     * Switches whether the room is kept or deleted automatically after the retention period.
+     */
     public function keepRoom(Room $room): RedirectResponse
     {
         $room->forceFill(['keep' => ! $room->keep])->save();
@@ -54,6 +63,9 @@ class AdminController extends Controller
         return back()->with('status', $room->keep ? '„'.$room->name.'“ wird nicht mehr automatisch gelöscht.' : '„'.$room->name.'“ wird wieder automatisch aufgeräumt.');
     }
 
+    /**
+     * Deletes the room with its photo files.
+     */
     public function destroyRoom(Room $room): RedirectResponse
     {
         $room->deletePhotoFiles();
@@ -99,6 +111,10 @@ class AdminController extends Controller
         return back()->with('status', 'Konto für '.$data['name'].' angelegt.');
     }
 
+    /**
+     * Saves an account. The password is only changed if a new one is entered,
+     * and admins can't take their own admin rights away.
+     */
     public function updateUser(Request $request, User $user): RedirectResponse
     {
         $data = $request->validate([
@@ -125,6 +141,10 @@ class AdminController extends Controller
         return back()->with('status', 'Konto von '.$user->name.' gespeichert.');
     }
 
+    /**
+     * Deletes an account. Its rooms stay and can still be managed through their admin link.
+     * Admins can't delete their own account.
+     */
     public function destroyUser(Request $request, User $user): RedirectResponse
     {
         abort_if($user->is($request->user()), 422, 'Du kannst dich nicht selbst löschen.');

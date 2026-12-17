@@ -8,6 +8,9 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
+    /**
+     * Shows the user's rooms together with the rooms this browser can manage through a token, newest first.
+     */
     public function __invoke(Request $request): View
     {
         $rooms = $request->user()->rooms()

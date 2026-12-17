@@ -11,6 +11,9 @@ class RoomParticipantController extends Controller
 {
     use ManagesRooms;
 
+    /**
+     * Removes a participant from the room. Their votes stay, anonymously.
+     */
     public function destroy(Request $request, Room $room, int $participant): RedirectResponse
     {
         $this->authorizeOwner($request, $room);

@@ -45,6 +45,9 @@ class RoomStationController extends Controller
         return back()->with('status', 'Umbenannt.');
     }
 
+    /**
+     * Removes the entry with its votes and photo files.
+     */
     public function destroy(Request $request, Room $room, Station $station): RedirectResponse
     {
         $this->authorizeOwner($request, $room);
@@ -67,6 +70,9 @@ class RoomStationController extends Controller
         return back();
     }
 
+    /**
+     * Opens the entry for voting. In rooms that go one at a time, the other open entries are closed.
+     */
     public function open(Request $request, Room $room, Station $station): RedirectResponse
     {
         $this->authorizeOwner($request, $room);

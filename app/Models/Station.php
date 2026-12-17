@@ -31,6 +31,9 @@ class Station extends Model
         return $this->hasMany(Photo::class)->latest();
     }
 
+    /**
+     * The participants who belong to this entry, e.g. the family whose tree it is.
+     */
     public function members(): HasMany
     {
         return $this->hasMany(Participant::class);
@@ -46,6 +49,9 @@ class Station extends Model
         return $this->status === self::OPEN;
     }
 
+    /**
+     * How many participants may vote for this entry: everyone except its own members.
+     */
     public function eligibleVoterCount(): int
     {
         return Participant::where('room_id', $this->room_id)
