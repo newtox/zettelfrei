@@ -94,8 +94,9 @@ docker exec -it -u www-data zettelfrei php artisan user:create someone@example.c
 | `ROOM_RETENTION_DAYS` | `90` | Days without activity until a room is deleted, `0` disables the cleanup |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | – | Creates a super admin on start if the account does not exist yet |
 | `POLL_INTERVAL_MS` | `4000` | How often phones poll for status updates |
+| `MAX_PHOTOS_PER_ENTRY` | `3` | Most photos per entry (at least 1) |
 | `MAX_PHOTO_KB` | `12288` | Maximum upload size per photo |
-| `SESSION_SECURE_COOKIE` | – | Set to `true` behind HTTPS |
+| `SESSION_SECURE_COOKIE` | `true` | Cookies only over HTTPS. Set to `false` only if Zettelfrei runs without HTTPS |
 
 ## Contributing
 
