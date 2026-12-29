@@ -24,11 +24,12 @@ class Participant extends Model
     }
 
     /**
-     * Whether the participant may rate this entry. Nobody rates the entry they belong to.
+     * Whether the participant may rate this entry. Nobody rates the entry they belong to,
+     * unless the room allows it.
      */
     public function canRate(Station $station): bool
     {
-        return ! $this->station_id || $this->station_id !== $station->id;
+        return ! $station->room->exclude_own || ! $this->station_id || $this->station_id !== $station->id;
     }
 
     // One hash per station, so ballots for different stations can't be linked to each other.

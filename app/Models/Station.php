@@ -50,12 +50,14 @@ class Station extends Model
     }
 
     /**
-     * How many participants may vote for this entry: everyone except its own members.
+     * How many participants may vote for this entry: everyone except its own members,
+     * unless the room lets them vote too.
      */
     public function eligibleVoterCount(): int
     {
         return Participant::where('room_id', $this->room_id)
-            ->where(fn ($q) => $q->whereNull('station_id')->orWhere('station_id', '!=', $this->id))
+            ->when($this->room->exclude_own, fn ($q) => $q
+                ->where(fn ($q) => $q->whereNull('station_id')->orWhere('station_id', '!=', $this->id)))
             ->count();
     }
 }

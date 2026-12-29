@@ -200,4 +200,19 @@ class VotingTest extends TestCase
         ])->assertSessionHasErrors('rating_style');
         $this->assertTrue($room->fresh()->usesGrades());
     }
+
+    public function test_own_entry_can_be_rated_once_the_exclusion_is_turned_off(): void
+    {
+        $room = $this->makeRoom();
+        [$mueller] = $room->stations;
+        $token = $this->join($room, 'Oma Erika', $mueller);
+        $this->open($room, $mueller);
+        $this->assertSame(0, $mueller->fresh()->eligibleVoterCount());
+
+        $room->update(['exclude_own' => false]);
+
+        $this->assertSame(1, $mueller->fresh()->eligibleVoterCount());
+        $this->as($room, $token)->post(route('play.vote', [$room, $mueller]), $this->scores($room, [7, 9]))->assertRedirect();
+        $this->assertSame(1, Ballot::count());
+    }
 }
